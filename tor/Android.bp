@@ -1,0 +1,88 @@
+// Official Tor Browser for Android, unmodified and presigned by The Tor Project.
+// System apps do not get compressed native libraries extracted, so the build
+// extracts them next to the APK without touching the APK itself.
+
+android_app_import {
+    name: "TorBrowser",
+    product_specific: true,
+    preprocessed: true,
+    skip_preprocessed_apk_checks: true,
+    dex_preopt: {
+        enabled: false,
+    },
+    optional_uses_libs: [
+        "androidx.window.extensions",
+        "androidx.window.sidecar",
+    ],
+    arch: {
+        x86_64: {
+            apk: "apk/TorBrowser-x86_64.apk",
+        },
+        arm64: {
+            apk: "apk/TorBrowser-arm64.apk",
+        },
+    },
+}
+
+genrule {
+    name: "TorBrowser_libs_x86_64_gen",
+    srcs: ["apk/TorBrowser-x86_64.apk"],
+    cmd: "unzip -o -j -qq $(in) 'lib/x86_64/*' -d $(genDir)",
+    out: [
+        "libLyrebird.so",
+        "libTor.so",
+        "libandroidx.graphics.path.so",
+        "libdatastore_shared_counter.so",
+        "libfreebl3.so",
+        "libgkcodecs.so",
+        "libjnidispatch.so",
+        "liblgpllibs.so",
+        "libmegazord.so",
+        "libmozavcodec.so",
+        "libmozavutil.so",
+        "libmozglue.so",
+        "libnss3.so",
+        "libplugin-container.so",
+        "libsoftokn3.so",
+        "libxul.so",
+    ],
+}
+
+unknownos_prebuilt_app_lib {
+    name: "TorBrowser_libs_x86_64",
+    srcs: [":TorBrowser_libs_x86_64_gen"],
+    relative_install_path: "app/TorBrowser/lib/x86_64",
+    product_specific: true,
+}
+
+genrule {
+    name: "TorBrowser_libs_arm64_gen",
+    srcs: ["apk/TorBrowser-arm64.apk"],
+    cmd: "unzip -o -j -qq $(in) 'lib/arm64-v8a/*' -d $(genDir)",
+    out: [
+        "libConjure.so",
+        "libLyrebird.so",
+        "libTor.so",
+        "libandroidx.graphics.path.so",
+        "libdatastore_shared_counter.so",
+        "libfreebl3.so",
+        "libgkcodecs.so",
+        "libjnidispatch.so",
+        "liblgpllibs.so",
+        "libmegazord.so",
+        "libmozavcodec.so",
+        "libmozavutil.so",
+        "libmozglue.so",
+        "libnss3.so",
+        "libplugin-container.so",
+        "libsoftokn3.so",
+        "libxul.so",
+    ],
+}
+
+unknownos_prebuilt_app_lib {
+    name: "TorBrowser_libs_arm64",
+    srcs: [":TorBrowser_libs_arm64_gen"],
+    relative_install_path: "app/TorBrowser/lib/arm64",
+    product_specific: true,
+}
