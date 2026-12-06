@@ -1,0 +1,14 @@
+// U Cam: UnknownOS rebrand of GrapheneOS Camera (MIT), built from
+// https://github.com/UnknownOS-Project/UCam by build-ucam.sh.
+// The APK is signed by the Gradle build, not by the platform build.
+
+android_app_import {
+    name: "UCam",
+    product_specific: true,
+    apk: "apk/UCam.apk",
+    presigned: true,
+    preprocessed: true,
+    dex_preopt: {
+        enabled: false,
+    },
+}
