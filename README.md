@@ -35,3 +35,12 @@ The firmware images (bootloader, radio) are packed into the zip exactly like
 official LineageOS builds do; do not remove them (see Google's anti-rollback
 notes for Pixel 8). The extracted files stay local; they are Google's and are
 never published here.
+
+## Sounds (`sounds/`)
+
+UnknownOS's own ringtone, notification, alarm, lock/unlock and battery sounds
+("Terminal" style). They are synthesized from scratch by `sounds/generate.py`
+(no samples or recordings); run `python3 generate.py` in that folder to rebuild
+the `.ogg` files (needs `ffmpeg` with libvorbis). `sounds.mk` installs them to
+`/product/media/audio`; the defaults are set in `vendor/lineage`
+(`ro.config.*` and the SettingsProvider overlay).
