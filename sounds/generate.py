@@ -1,156 +1,77 @@
-# UnknownOS system sounds, "Terminal" style: crisp square-ish blips, like keys of an old terminal.
-# Every sound is synthesized here from scratch (no samples, no recordings), so the project owns all of it.
+# UnknownOS system sounds: "Terminal" style blips (notification, alarm, lock, battery) and
+# "Terminal + EDM" ringtones (edm/). Every sound is synthesized from scratch (no samples, no
+# recordings), so the project owns all of it. Shared helpers are in synth.py.
 # Regenerate the .ogg files in this folder with:  python3 generate.py   (needs ffmpeg with libvorbis)
-import math, os, random, subprocess, wave, array
+import os, random
+from synth import *
 
-SR = 44100
 HERE = os.path.dirname(os.path.abspath(__file__))
-
-
-def silence(sec):
-    return [0.0] * int(SR * sec)
-
-
-def env(n, a=0.005, r=0.08, curve=4.0):
-    """Attack then exponential-ish release over n samples."""
-    na, out = max(1, int(SR * a)), []
-    for i in range(n):
-        if i < na:
-            out.append(i / na)
-        else:
-            t = (i - na) / max(1, n - na)
-            out.append(math.exp(-curve * t) * (1 - t) ** 0.5)
-    return out
-
-
-def tone(freq, sec, kind="sine", a=0.005, curve=4.0, vol=1.0):
-    n, e, out = int(SR * sec), None, []
-    e = env(n, a=a, curve=curve)
-    for i in range(n):
-        t = i / SR
-        if kind == "sine":
-            s = math.sin(2 * math.pi * freq * t)
-        elif kind == "square":            # band-limited: odd harmonics up to ~8 kHz
-            s, k = 0.0, 1
-            while freq * k < 8000:
-                s += math.sin(2 * math.pi * freq * k * t) / k
-                k += 2
-            s *= 0.8
-        elif kind == "bell":              # simple FM bell
-            s = math.sin(2 * math.pi * freq * t + 2.2 * e[i] * math.sin(2 * math.pi * freq * 3.5 * t))
-        out.append(s * e[i] * vol)
-    return out
-
-
-def pluck(freq, sec, vol=1.0, bright=0.5, seed=1):
-    """Karplus-Strong string: a glassy drop."""
-    rng = random.Random(seed)
-    n, p = int(SR * sec), max(2, int(SR / freq))
-    buf = [rng.uniform(-1, 1) for _ in range(p)]
-    out, idx = [], 0
-    for i in range(n):
-        s = buf[idx]
-        nxt = buf[(idx + 1) % p]
-        buf[idx] = (bright * s + (1 - bright) * nxt) * 0.996
-        out.append(s * vol)
-        idx = (idx + 1) % p
-    return out
-
-
-def mix(*tracks):
-    n = max(len(t) for t in tracks)
-    return [sum(t[i] for t in tracks if i < len(t)) for i in range(n)]
-
-
-def at(track, start, length=None):
-    """Place track at start seconds inside a silent buffer."""
-    pad = [0.0] * int(SR * start)
-    out = pad + track
-    if length:
-        out += [0.0] * max(0, int(SR * length) - len(out))
-    return out
-
-
-def seq(notes):
-    """notes: list of (start_sec, samples)."""
-    return mix(*[at(s, t) for t, s in notes])
-
-
-def echo(x, delay=0.18, fb=0.35, taps=3):
-    out = x + [0.0] * int(SR * delay * taps)
-    d = int(SR * delay)
-    for k in range(1, taps + 1):
-        g = fb ** k
-        for i in range(len(x)):
-            out[i + d * k] += x[i] * g
-    return out
-
-
-def fit(x, sec):
-    """Exact length, so a looping ringtone or alarm keeps its beat."""
-    n = int(SR * sec)
-    return (x + [0.0] * n)[:n]
-
-
-def normalize(x, peak_db):
-    m = max(1e-9, max(abs(v) for v in x))
-    g = 10 ** (peak_db / 20) / m
-    # short fade out so nothing clicks at the end
-    f = min(len(x), int(SR * 0.01))
-    y = [v * g for v in x]
-    for i in range(f):
-        y[-1 - i] *= i / f
-    return y
-
-
-def write(x, path, title, loop=False):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    wav = path[:-4] + ".wav"
-    data = array.array("h", [int(max(-1, min(1, v)) * 32767) for v in x])
-    with wave.open(wav, "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(data.tobytes())
-    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-c:a", "libvorbis", "-q:a", "6", "-metadata", "TITLE=" + title]
-    if loop:
-        cmd += ["-metadata", "ANDROID_LOOP=true"]
-    subprocess.run(cmd + [path], check=True)
-    os.remove(wav)
-
-
-def hz(midi):
-    return 440 * 2 ** ((midi - 69) / 12)
-
-
-PENTA = [0, 3, 5, 7, 10]        # minor pentatonic steps
-
-
-def scale(root, i):
-    return hz(root + 12 * (i // 5) + PENTA[i % 5])
 
 
 # ---------------- Terminal ----------------
 def A():
     sq = lambda m, d, v=1.0: tone(hz(m), d, "square", curve=6, vol=v)
     s = {}
-    s["notification"] = seq([(0, sq(81, 0.07)), (0.09, sq(88, 0.12))])
+    s["notification"] = seq([(0, tone(hz(81), 0.14, "square", curve=5)),     # "Blip long"
+                             (0.16, tone(hz(88), 0.4, "square", curve=4))])
     s["lock"] = sq(69, 0.05, 0.8)
     s["unlock"] = seq([(0, sq(76, 0.04)), (0.05, sq(83, 0.05))])
     s["charging"] = seq([(i * 0.07, sq(72 + 4 * i, 0.08)) for i in range(4)])
     s["low_battery"] = seq([(i * 0.12, sq(79 - 5 * i, 0.1)) for i in range(3)])
-    bar = [(0, 76), (0.15, 83), (0.3, 81), (0.45, 88), (0.75, 76), (0.9, 83), (1.05, 86), (1.2, 84)]
-    phrase = seq([(t, sq(m, 0.12)) for t, m in bar])
-    s["ringtone"] = mix(*[at(phrase, k * 2.0) for k in range(4)])          # 8 s, loops cleanly
     alarm = seq([(i * 0.1, sq(88 if i % 2 == 0 else 84, 0.08)) for i in range(6)])
     s["alarm"] = mix(*[at(alarm, k * 1.0) for k in range(6)])               # 6 s
     return s
 
 
+# ---------------- EDM ----------------
+def EDM():
+    random.seed(11)      # fixed, so the files are always rebuilt the same
+    R = {}
+    # 5. Uplink: four-on-the-floor, pumping chords, 16th terminal arpeggio  (A minor: Am F C G)
+    prog = [[57, 60, 64], [53, 57, 60], [55, 60, 64], [55, 59, 62]]
+    d = buf(); drums(d, kicks=range(16), claps=[1, 3, 5, 7, 9, 11, 13, 15])
+    arp = buf()
+    for k, ch in enumerate(prog):
+        pat = [ch[0] + 12, ch[1] + 12, ch[2] + 12, ch[1] + 12]
+        for j in range(16):
+            add(arp, sqn(pat[j % 4] + (12 if j % 8 == 7 else 0), S16 * 0.9, 0.5, 7), k * 4 * BEAT + j * S16)
+    R["5-Uplink"] = mixdown(d, chords_pad(prog, 0.5), bass_offbeat([45, 41, 43, 43], 0.55), arp)
 
-PEAK = {"ringtone": -1, "alarm": -1, "notification": -2, "charging": -6, "low_battery": -4,
+    # 6. Overclock: half-time breakbeat, bit-crushed stuttering terminal lead  (D minor: Dm Bb F C)
+    prog = [[62, 65, 69], [58, 62, 65], [57, 60, 65], [55, 60, 64]]
+    d = buf(); drums(d, kicks=[0, 2.5, 4, 6.5, 8, 10.5, 12, 14.5, 15.25], claps=[2, 6, 10, 14], hats16=True)
+    lead = buf()
+    riff = [(0, 74), (0.5, 74), (0.75, 77), (1.5, 81), (2, 79), (2.5, 77), (3, 76), (3.5, 74)]
+    for k in range(4):
+        for t, m in riff:
+            reps = 3 if t in (1.5, 3.5) else 1                       # stutter
+            for r in range(reps):
+                add(lead, sqn(m + (3 if k == 3 and t >= 3 else 0), S16 * 0.8 if reps > 1 else BEAT * 0.45, 0.6, 6),
+                    k * 4 * BEAT + t * BEAT + r * S16 / 1.5)
+    lead = crush(lead, 5, 3)
+    R["6-Overclock"] = mixdown(d, chords_pad(prog, 0.38, 1600, 0.6), bass_offbeat([38, 34, 41, 36], 0.5),
+                               [v * 0.8 for v in lead])
+
+    # 7. Rainfall: melodic future-bass feel, plucked chords + falling rain arpeggio  (C major: C G Am F)
+    prog = [[60, 64, 67], [59, 62, 67], [57, 60, 64], [57, 60, 65]]
+    d = buf(); drums(d, kicks=[0, 3, 4, 7, 8, 11, 12, 15], claps=[2, 6, 10, 14])
+    pl = buf()
+    for k, ch in enumerate(prog):
+        for hit in (0, 1.5, 3):
+            for m in ch:
+                add(pl, pluck(hz(m + 12), 0.5, 0.35, 0.6, seed=m + int(hit * 3)), k * 4 * BEAT + hit * BEAT)
+        for j, m in enumerate([ch[2] + 24, ch[1] + 24, ch[0] + 24, ch[2] + 12]):
+            add(pl, pluck(hz(m), 0.4, 0.3, 0.5, seed=j + 40), k * 4 * BEAT + (2 + j * 0.5) * BEAT)
+    pl = echo(pl, BEAT * 0.75, 0.3, 2)[:N]
+    R["7-Rainfall"] = mixdown(d, chords_pad(prog, 0.4, 1800, 0.85), bass_offbeat([48, 43, 45, 41], 0.45), pl)
+    return R
+
+
+PEAK = {"alarm": -1, "notification": -2, "charging": -6, "low_battery": -4,
         "lock": -10, "unlock": -10}
-LOOP = {"ringtone": 8.0, "alarm": 6.0}
+LOOP = {"alarm": 6.0}
 # sound -> (file in this folder, title shown in the sound pickers)
 FILES = {
-    "ringtone":     ("ringtones/UnknownTerminal.ogg",   "Unknown Terminal"),
     "notification": ("notifications/UnknownBlip.ogg",   "Unknown Blip"),
     "alarm":        ("alarms/UnknownWake.ogg",          "Unknown Wake"),
     "lock":         ("ui/UnknownLock.ogg",              "Unknown Lock"),
@@ -159,10 +80,22 @@ FILES = {
     "low_battery":  ("ui/UnknownLowBattery.ogg",        "Unknown Low Battery"),
 }
 
+# EDM ringtones (8 s loops): Uplink is the default ringtone
+EDM_FILES = {
+    "5-Uplink":    ("edm/UnknownUplink.ogg",    "Unknown Uplink"),
+    "6-Overclock": ("edm/UnknownOverclock.ogg", "Unknown Overclock"),
+    "7-Rainfall":  ("edm/UnknownRainfall.ogg",  "Unknown Rainfall"),
+}
+
 sounds = A()
 for key, (rel, title) in FILES.items():
     x = sounds[key]
     if key in LOOP:
         x = fit(x, LOOP[key])
     write(normalize(x, PEAK[key]), os.path.join(HERE, rel), title, loop=key in LOOP)
+    print(rel)
+
+ringtones = EDM()
+for key, (rel, title) in EDM_FILES.items():
+    write(normalize(ringtones[key], -1), os.path.join(HERE, rel), title, loop=True)
     print(rel)

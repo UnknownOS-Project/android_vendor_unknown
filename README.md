@@ -38,9 +38,11 @@ never published here.
 
 ## Sounds (`sounds/`)
 
-UnknownOS's own ringtone, notification, alarm, lock/unlock and battery sounds
-("Terminal" style). They are synthesized from scratch by `sounds/generate.py`
-(no samples or recordings); run `python3 generate.py` in that folder to rebuild
+UnknownOS's own notification, alarm, lock/unlock and battery sounds ("Terminal"
+style) and ringtones ("Terminal + EDM", in `sounds/edm/`: Uplink, the default,
+Overclock and Rainfall). They are synthesized from scratch by `sounds/generate.py`
+with the helpers in `sounds/synth.py` (no samples or recordings); run
+`python3 generate.py` in that folder to rebuild
 the `.ogg` files (needs `ffmpeg` with libvorbis). `sounds.mk` installs them to
 `/product/media/audio`; the defaults are set in `vendor/lineage`
 (`ro.config.*` and the SettingsProvider overlay).
